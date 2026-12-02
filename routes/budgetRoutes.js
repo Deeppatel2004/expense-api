@@ -19,12 +19,22 @@ const {
 // Protect all budget routes
 router.use(requireAuth);
 
-// Check month format
+// Check month format and sensible year range (1900-2100)
+// NOTE: Budget months are restricted to years 1900-2100.
+// This supports sensible historical and future budgets while
+// rejecting invalid years such as 0050, which JavaScript's
+// Date.UTC() can otherwise interpret unexpectedly.
 function isValidMonth(month) {
-  return (
-    typeof month === "string" &&
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
-  );
+  if (
+    typeof month !== "string" ||
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+  ) {
+    return false;
+  }
+
+  const year = Number(month.slice(0, 4));
+
+  return year >= 1900 && year <= 2100;
 }
 
 // Get UTC date range for a month
