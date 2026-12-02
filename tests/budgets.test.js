@@ -141,6 +141,17 @@ describe("Budget API", () => {
       expect(response.status).toBe(400);
     });
 
+    it("returns 400 for a month with a year below 1900", async () => {
+      const response = await auth(
+        request(app).post("/budgets"),
+      ).send({
+        ...validBudget,
+        month: "0050-11",
+      });
+
+      expect(response.status).toBe(400);
+    });
+
     it("returns 400 when the limit is zero", async () => {
       const response = await auth(
         request(app).post("/budgets"),
