@@ -1,12 +1,4 @@
-
-import {
-  describe,
-  it,
-  expect,
-  beforeAll,
-  afterAll,
-  beforeEach,
-} from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 
@@ -35,11 +27,9 @@ beforeAll(async () => {
 
   userId = user._id.toString();
 
-  token = jwt.sign(
-    { sub: userId, email: user.email },
-    process.env.JWT_SECRET,
-    { expiresIn: "1h" },
-  );
+  token = jwt.sign({ sub: userId, email: user.email }, process.env.JWT_SECRET, {
+    expiresIn: "1h",
+  });
 
   const userB = await User.create({
     name: "Second Budget User",
@@ -80,9 +70,9 @@ describe("Budget API", () => {
   // CREATE
   describe("POST /budgets", () => {
     it("creates a budget with status 201", async () => {
-      const response = await auth(
-        request(app).post("/budgets"),
-      ).send(validBudget);
+      const response = await auth(request(app).post("/budgets")).send(
+        validBudget,
+      );
 
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);
@@ -97,15 +87,15 @@ describe("Budget API", () => {
     });
 
     it("returns 409 when the same budget already exists and keeps only one", async () => {
-      const firstResponse = await auth(
-        request(app).post("/budgets"),
-      ).send(validBudget);
+      const firstResponse = await auth(request(app).post("/budgets")).send(
+        validBudget,
+      );
 
       expect(firstResponse.status).toBe(201);
 
-      const secondResponse = await auth(
-        request(app).post("/budgets"),
-      ).send(validBudget);
+      const secondResponse = await auth(request(app).post("/budgets")).send(
+        validBudget,
+      );
 
       expect(secondResponse.status).toBe(409);
 
@@ -119,9 +109,7 @@ describe("Budget API", () => {
     });
 
     it("returns 400 for an invalid category", async () => {
-      const response = await auth(
-        request(app).post("/budgets"),
-      ).send({
+      const response = await auth(request(app).post("/budgets")).send({
         ...validBudget,
         category: "Travel",
       });
@@ -130,32 +118,44 @@ describe("Budget API", () => {
       expect(response.body.error.message).toBe("Invalid category");
     });
 
-    it("returns 400 for an invalid month", async () => {
-      const response = await auth(
-        request(app).post("/budgets"),
-      ).send({
+    it("returns 400 with the correct message for an invalid month", async () => {
+      const response = await auth(request(app).post("/budgets")).send({
         ...validBudget,
         month: "2026-13",
       });
 
       expect(response.status).toBe(400);
+      expect(response.body.error.message).toBe(
+        "Invalid month format. Use YYYY-MM",
+      );
     });
 
-    it("returns 400 for a month with a year below 1900", async () => {
-      const response = await auth(
-        request(app).post("/budgets"),
-      ).send({
+    it("returns 400 with the correct message for a year below 1900", async () => {
+      const response = await auth(request(app).post("/budgets")).send({
         ...validBudget,
         month: "0050-11",
       });
 
       expect(response.status).toBe(400);
+      expect(response.body.error.message).toBe(
+        "Month year must be between 1900 and 2100",
+      );
+    });
+
+    it("returns 400 when the year is above 2100", async () => {
+      const response = await auth(request(app).post("/budgets")).send({
+        ...validBudget,
+        month: "2101-01",
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toBe(
+        "Month year must be between 1900 and 2100",
+      );
     });
 
     it("returns 400 when the limit is zero", async () => {
-      const response = await auth(
-        request(app).post("/budgets"),
-      ).send({
+      const response = await auth(request(app).post("/budgets")).send({
         ...validBudget,
         limit: 0,
       });
@@ -164,9 +164,7 @@ describe("Budget API", () => {
     });
 
     it("returns 400 when the limit is not a number", async () => {
-      const response = await auth(
-        request(app).post("/budgets"),
-      ).send({
+      const response = await auth(request(app).post("/budgets")).send({
         ...validBudget,
         limit: "5000",
       });
@@ -175,9 +173,7 @@ describe("Budget API", () => {
     });
 
     it('returns 400 when the limit is "abc"', async () => {
-      const response = await auth(
-        request(app).post("/budgets"),
-      ).send({
+      const response = await auth(request(app).post("/budgets")).send({
         ...validBudget,
         limit: "abc",
       });
@@ -225,9 +221,7 @@ describe("Budget API", () => {
         },
       ]);
 
-      const response = await auth(
-        request(app).get("/budgets?month=2026-11"),
-      );
+      const response = await auth(request(app).get("/budgets?month=2026-11"));
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
@@ -244,11 +238,18 @@ describe("Budget API", () => {
     });
 
     it("returns 400 when month is missing", async () => {
-      const response = await auth(
-        request(app).get("/budgets"),
-      );
+      const response = await auth(request(app).get("/budgets"));
 
       expect(response.status).toBe(400);
+    });
+
+    it("returns 400 with the correct message when year is above 2100", async () => {
+      const response = await auth(request(app).get("/budgets?month=2101-01"));
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toBe(
+        "Month year must be between 1900 and 2100",
+      );
     });
 
     it("does not show another user's budgets", async () => {

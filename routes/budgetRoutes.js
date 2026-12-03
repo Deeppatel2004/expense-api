@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 
@@ -19,21 +18,14 @@ const {
 // Protect all budget routes
 router.use(requireAuth);
 
-// Check month format and sensible year range (1900-2100)
-// NOTE: Budget months are restricted to years 1900-2100.
-// This supports sensible historical and future budgets while
-// rejecting invalid years such as 0050, which JavaScript's
-// Date.UTC() can otherwise interpret unexpectedly.
-function isValidMonth(month) {
-  if (
-    typeof month !== "string" ||
-    !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
-  ) {
-    return false;
-  }
+// Validate month format: YYYY-MM
+function isValidMonthFormat(month) {
+  return typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+}
 
+// Validate month year: 1900-2100
+function isMonthYearInRange(month) {
   const year = Number(month.slice(0, 4));
-
   return year >= 1900 && year <= 2100;
 }
 
@@ -69,22 +61,22 @@ router.post("/", async (req, res) => {
     const { category, month, limit } = req.body || {};
 
     if (!Expense.CATEGORIES.includes(category)) {
-      return res
-        .status(400)
-        .json(errorBody(400, "Invalid category"));
+      return res.status(400).json(errorBody(400, "Invalid category"));
     }
 
-    if (!isValidMonth(month)) {
+    if (!isValidMonthFormat(month)) {
       return res
         .status(400)
         .json(errorBody(400, "Invalid month format. Use YYYY-MM"));
     }
 
-    if (
-      typeof limit !== "number" ||
-      !Number.isFinite(limit) ||
-      limit <= 0
-    ) {
+    if (!isMonthYearInRange(month)) {
+      return res
+        .status(400)
+        .json(errorBody(400, "Month year must be between 1900 and 2100"));
+    }
+
+    if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0) {
       return res
         .status(400)
         .json(errorBody(400, "Limit must be a number greater than 0"));
@@ -100,7 +92,9 @@ router.post("/", async (req, res) => {
     if (existingBudget) {
       return res
         .status(409)
-        .json(errorBody(409, "Budget already exists for this category and month"));
+        .json(
+          errorBody(409, "Budget already exists for this category and month"),
+        );
     }
 
     // Calculate spending before creating the budget
@@ -145,10 +139,16 @@ router.get("/", async (req, res) => {
   try {
     const { month } = req.query;
 
-    if (!isValidMonth(month)) {
+    if (!isValidMonthFormat(month)) {
       return res
         .status(400)
         .json(errorBody(400, "Invalid month format. Use YYYY-MM"));
+    }
+
+    if (!isMonthYearInRange(month)) {
+      return res
+        .status(400)
+        .json(errorBody(400, "Month year must be between 1900 and 2100"));
     }
 
     // Fetch only this user's budgets
@@ -199,11 +199,7 @@ router.patch("/:id", async (req, res) => {
       return res.status(404).json(errorBody(404, "Budget not found"));
     }
 
-    if (
-      typeof limit !== "number" ||
-      !Number.isFinite(limit) ||
-      limit <= 0
-    ) {
+    if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0) {
       return res
         .status(400)
         .json(errorBody(400, "Limit must be a number greater than 0"));
