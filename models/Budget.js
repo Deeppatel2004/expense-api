@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 const { CATEGORIES } = require("./Expense");
 
@@ -14,6 +13,13 @@ const budgetSchema = new mongoose.Schema(
       type: String,
       required: [true, "Month is required"],
       match: [/^\d{4}-(0[1-9]|1[0-2])$/, "Month must be in YYYY-MM format"],
+      validate: {
+        validator: function (month) {
+          const year = Number(month.slice(0, 4));
+          return year >= 1900 && year <= 2100;
+        },
+        message: "Month year must be between 1900 and 2100",
+      },
     },
 
     limit: {
@@ -34,9 +40,6 @@ const budgetSchema = new mongoose.Schema(
 );
 
 // Prevent duplicate budgets for the same owner, category and month.
-budgetSchema.index(
-  { owner: 1, category: 1, month: 1 },
-  { unique: true },
-);
+budgetSchema.index({ owner: 1, category: 1, month: 1 }, { unique: true });
 
 module.exports = mongoose.model("Budget", budgetSchema);
