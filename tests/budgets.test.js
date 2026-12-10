@@ -66,6 +66,53 @@ function auth(req) {
   return req.set("Authorization", `Bearer ${token}`);
 }
 
+// BUDGET MODEL VALIDATION
+describe("Budget model validation", () => {
+  const owner = "507f1f77bcf86cd799439011";
+
+  it("rejects a year below 1900", async () => {
+    const budget = new Budget({
+      category: "Food",
+      month: "0050-11",
+      limit: 5000,
+      owner,
+    });
+
+    const error = await budget.validate().catch((err) => err);
+
+    expect(error.errors.month.message).toBe(
+      "Month year must be between 1900 and 2100",
+    );
+  });
+
+  it("rejects a year above 2100", async () => {
+    const budget = new Budget({
+      category: "Food",
+      month: "2101-11",
+      limit: 5000,
+      owner,
+    });
+
+    const error = await budget.validate().catch((err) => err);
+
+    expect(error.errors.month.message).toBe(
+      "Month year must be between 1900 and 2100",
+    );
+  });
+
+  it("accepts a valid year", async () => {
+    const budget = new Budget({
+      category: "Food",
+      month: "2026-11",
+      limit: 5000,
+      owner,
+    });
+
+    await expect(budget.validate()).resolves.toBeUndefined();
+  });
+});
+
+// BUDGET API
 describe("Budget API", () => {
   // CREATE
   describe("POST /budgets", () => {
